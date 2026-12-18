@@ -4,6 +4,16 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- Google tag (gtag.js) -->
+<script>
+  // 以前に外国語を選んだ方は、その言語ページを直接表示
+  (function(){
+    try {
+      if (location.search.indexOf('noload=1') !== -1) return;
+      var l = localStorage.getItem('rm_lang');
+      if (l && /^(en|zh-CN|zh-TW|ko)\.html$/.test(l)) location.replace(l + '?noload=1' + location.hash);
+    } catch(e) {}
+  })();
+</script>
 <script async src="https://www.googletagmanager.com/gtag/js?id=G-XV5KF98FZ2"></script>
 <script>
   window.dataLayer = window.dataLayer || [];
@@ -428,6 +438,8 @@
   .hero-anim-3 { animation: heroFadeUp .8s ease .5s both; }
   .hero-anim-4 { animation: heroFadeUp .8s ease .7s both; }
   .hero-anim-5 { animation: heroFadeUp .8s ease .9s both; }
+  /* トップの「熊本下通No.1／リラクゼーションマッサージ／リラックスM」はアニメーションなし */
+  .hero-sub, .hero-salon-name { animation: none !important; opacity: 1 !important; }
   @media(max-width:900px){
     .hero-sub { font-size: 20px !important; letter-spacing: .2em; white-space: nowrap; color: #000 !important; text-shadow: none !important; font-weight: 500 !important; }
     .hero-salon-name { color: #000 !important; text-shadow: none !important; font-size: 54px !important; font-weight: 500 !important; -webkit-font-smoothing: antialiased; }
@@ -2698,7 +2710,8 @@
     display: flex; flex-direction: column;
     align-items: center; justify-content: center;
     gap: 2.4rem;
-    transition: opacity .9s ease;
+    transition: opacity .6s ease;
+    cursor: pointer;
   }
   #loading-screen.hide {
     opacity: 0;
@@ -2707,7 +2720,7 @@
   .loading-line {
     opacity: 0;
     transform: translateY(12px);
-    transition: opacity 1s ease, transform 1s ease;
+    transition: opacity .9s ease, transform .9s ease;
     text-align: center;
   }
   .loading-line.show {
@@ -3739,6 +3752,7 @@
   })();
 
   function switchLang(lang) {
+    try { localStorage.setItem('rm_lang', 'index.html'); } catch(e) {}
     var popup = document.getElementById('langPopup');
     if (popup) popup.classList.remove('show');
     var backdrop = document.getElementById('langPopupBackdrop');
@@ -4073,17 +4087,20 @@
 
   // 言語切り替え時はローディング画面をスキップする
   function goLang(url) {
+    try { localStorage.setItem('rm_lang', url); } catch(e) {}
     location.href = url + '?noload=1';
   }
 
-  // ローディングアニメーション
+  // ローディングアニメーション（同じ訪問中は2回目以降省略・タップでスキップ）
   var _skipLangPopup = location.search.indexOf('noload=1') !== -1;
+  var _introSeen = false;
+  try { _introSeen = sessionStorage.getItem('rm_intro') === '1'; sessionStorage.setItem('rm_intro', '1'); } catch(e) {}
   (function() {
     var screen = document.getElementById('loading-screen');
 
-    if (_skipLangPopup) {
+    if (_skipLangPopup || _introSeen) {
       screen.style.display = 'none';
-      if (window.history && history.replaceState) {
+      if (_skipLangPopup && window.history && history.replaceState) {
         history.replaceState(null, '', location.pathname + location.hash);
       }
       return;
@@ -4092,23 +4109,29 @@
     var ll1 = document.getElementById('ll1');
     var ll2 = document.getElementById('ll2');
     var ll3 = document.getElementById('ll3');
+    var done = false;
 
     // スクロール無効
     document.body.style.overflow = 'hidden';
 
-    setTimeout(function() { ll1.classList.add('show'); }, 300);
-    setTimeout(function() { ll2.classList.add('show'); }, 900);
-    setTimeout(function() { ll3.classList.add('show'); }, 1500);
-    setTimeout(function() {
+    function finish() {
+      if (done) return;
+      done = true;
       screen.classList.add('hide');
-      // フェードアウト開始と同時にスクロール有効化（言語ポップアップ表示中は無効のまま維持）
+      // 言語ポップアップ表示中はスクロール無効のまま維持
       var lp = document.getElementById('langPopup');
       if (!lp || !lp.classList.contains('show')) {
         document.body.style.overflow = '';
         document.documentElement.style.overflow = '';
       }
-    }, 3800);
-    setTimeout(function() { screen.style.display = 'none'; }, 5000);
+      setTimeout(function() { screen.style.display = 'none'; }, 700);
+    }
+
+    screen.addEventListener('click', finish);
+    setTimeout(function() { ll1.classList.add('show'); }, 250);
+    setTimeout(function() { ll2.classList.add('show'); }, 850);
+    setTimeout(function() { ll3.classList.add('show'); }, 1450);
+    setTimeout(finish, 3100);
   })();
 
   document.getElementById('copy-year').textContent = new Date().getFullYear();
@@ -4148,7 +4171,12 @@
   }
   (function(){
     if (_skipLangPopup) return;
-    setTimeout(openLangPopup, 800);
+    // 一度選んだ言語は記憶 → 再表示しない
+    try { if (localStorage.getItem('rm_lang')) return; } catch(e) {}
+    // 端末の言語設定が日本語なら表示しない
+    var langs = (navigator.languages && navigator.languages.length) ? navigator.languages : [navigator.language || ''];
+    if (String(langs[0]).toLowerCase().indexOf('ja') === 0) return;
+    setTimeout(openLangPopup, _introSeen ? 300 : 800);
   })();
   function closeLangPopup() {
     document.getElementById('langPopup').classList.remove('show');
